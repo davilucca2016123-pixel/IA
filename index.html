@@ -41,9 +41,15 @@
     .user { align-self: flex-end; background: #2563eb; }
     .bot  { align-self: flex-start; background: #1e293b; border: 1px solid #334155; }
 
-    pre { background: #020617; border-radius: 10px; padding: 10px; margin: 8px 0; overflow-x: auto; position: relative; white-space: pre; }
+    /* ===== Código minimizado (details/summary) ===== */
+    details.codigo { margin: 8px 0; border: 1px solid #334155; border-radius: 10px; background: #020617; overflow: hidden; white-space: normal; }
+    details.codigo summary { cursor: pointer; padding: 10px 12px; font-size: .85rem; color: #93c5fd; list-style: none; user-select: none; }
+    details.codigo summary::-webkit-details-marker { display: none; }
+    details.codigo summary::after { content: " ▾"; }
+    details.codigo[open] summary::after { content: " ▴"; }
+    details.codigo pre { padding: 10px; margin: 0; overflow-x: auto; position: relative; white-space: pre; border-top: 1px solid #334155; }
     code { font-family: ui-monospace, Consolas, monospace; font-size: .82rem; }
-    .copy { position: absolute; top: 6px; right: 6px; padding: 3px 8px; font-size: .7rem; cursor: pointer; }
+    .copy { position: sticky; float: right; top: 0; padding: 3px 8px; font-size: .7rem; cursor: pointer; }
 
     form { display: flex; gap: 8px; padding: 10px; background: #1e293b; border-top: 1px solid #334155; }
     textarea { flex: 1; resize: none; padding: 10px; height: 46px; max-height: 140px; }
@@ -65,12 +71,14 @@
         Total usado: <b id="tTotal">0</b> <span>(estimado)</span>
       </div>
     </div>
-    <!-- Se um modelo falhar, o código tenta os outros sozinho -->
+    <!-- Modelos antigos primeiro, novos depois. Se um falhar, o código tenta os outros -->
     <select id="model" aria-label="Escolher modelo de IA">
-      <option value="openai/gpt-6.3-astra" selected>GPT-6.3 Astra</option>
-      <option value="anthropic/claude-opus-5-5">Claude Opus 5.5</option>
-      <option value="anthropic/claude-fable-5-2">Claude Fable 5.2</option>
-      <option value="gpt-4o-mini">GPT-4o mini (rápido)</option>
+      <option value="gpt-4o-mini" selected>GPT-4o mini (rápido)</option>
+      <option value="gpt-4o">GPT-4o (mais forte)</option>
+      <option value="claude-sonnet-4">Claude Sonnet 4</option>
+      <option value="openai/gpt-6.3-astra">GPT-6.3 Astra (pesado)</option>
+      <option value="anthropic/claude-opus-5-5">Claude Opus 5.5 (pesado)</option>
+      <option value="anthropic/claude-fable-5-2">Claude Fable 5.2 (pesado)</option>
     </select>
   </header>
 
@@ -116,20 +124,45 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
     }
     addTokens(0); // mostra o total salvo ao abrir
 
-    // ===== Renderiza texto + blocos de código com botão "Copiar" =====
+    // ===== Renderiza texto + blocos de código MINIMIZADOS =====
     function render(el, text) {
+      // guarda quais blocos você já abriu, para não fechar enquanto a resposta chega
+      const abertos = [...el.querySelectorAll('details.codigo')].map(d => d.open);
       el.textContent = '';
+      let n = 0; // número do bloco de código
+
       text.split(/```/).forEach((part, i) => {
         if (i % 2 === 0) { // texto normal
           el.appendChild(document.createTextNode(part));
-        } else {           // bloco de código (remove a 1ª linha = nome da linguagem)
+        } else {           // bloco de código
+          const nl = part.indexOf('\n');
+          const lang = (nl > -1 ? part.slice(0, nl) : part).trim() || 'código';
+          const conteudo = nl > -1 ? part.slice(nl + 1) : '';
+          const linhas = conteudo ? conteudo.replace(/\n$/, '').split('\n').length : 0;
+
+          const det = document.createElement('details');
+          det.className = 'codigo';
+          det.open = abertos[n] || false; // começa recolhido
+
+          const sum = document.createElement('summary');
+          sum.textContent = '💻 Código (' + lang + ') · ' + linhas + ' linhas — toque para abrir';
+
           const pre = document.createElement('pre');
           const code = document.createElement('code');
-          code.textContent = part.replace(/^[^\n]*\n/, '');
+          code.textContent = conteudo;
+
           const btn = document.createElement('button');
           btn.type = 'button'; btn.className = 'copy'; btn.textContent = 'Copiar';
-          btn.onclick = () => { navigator.clipboard.writeText(code.textContent); btn.textContent = 'Copiado!'; setTimeout(() => btn.textContent = 'Copiar', 1500); };
-          pre.append(btn, code); el.appendChild(pre);
+          btn.onclick = () => {
+            navigator.clipboard.writeText(code.textContent);
+            btn.textContent = 'Copiado!';
+            setTimeout(() => btn.textContent = 'Copiar', 1500);
+          };
+
+          pre.append(btn, code);
+          det.append(sum, pre);
+          el.appendChild(det);
+          n++;
         }
       });
       chat.scrollTop = chat.scrollHeight;
@@ -150,12 +183,16 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
       return err.error?.message || err.message || err.msg || JSON.stringify(err);
     }
 
-    // ===== Pergunta à IA; se o modelo falhar, tenta os outros =====
+    // Detecta erro de saldo/cota esgotada do Puter
+    const ehSaldo = (msg) => /balance|funding|insufficient|saldo|upgrade|low_balance/i.test(msg);
+
+    // ===== Pergunta à IA; se o modelo falhar, tenta os outros (na ordem do seletor) =====
     async function askAI(botEl) {
       const todos = [...modelSel.options].map(o => o.value);
       // começa pelo modelo escolhido e depois tenta os demais
       const ordem = [modelSel.value, ...todos.filter(m => m !== modelSel.value)];
       let ultimoErro = '';
+      let faltouSaldo = false;
 
       for (const modelo of ordem) {
         try {
@@ -170,7 +207,13 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
         } catch (err) {
           console.error('Falha no modelo', modelo, err);
           ultimoErro = errText(err);
+          if (ehSaldo(ultimoErro)) faltouSaldo = true;
         }
+      }
+
+      if (faltouSaldo) {
+        throw new Error('A cota grátis da sua conta Puter acabou. Aguarde a renovação ' +
+          'ou adicione saldo em puter.com para continuar.');
       }
       throw new Error(ultimoErro);
     }
@@ -205,7 +248,7 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
         history.push({ role: 'assistant', content: answer });
         addTokens(estimate(answer)); // tokens de saída
       } catch (err) {
-        render(botEl, '⚠️ Erro: ' + errText(err));
+        render(botEl, '⚠️ ' + errText(err));
         history.pop(); // remove a pergunta que falhou
       }
       sendBtn.disabled = false;
