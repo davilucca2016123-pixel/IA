@@ -34,7 +34,7 @@
       font: inherit; border-radius: 10px; border: 1px solid #334155;
       background: #0f172a; color: inherit;
     }
-    select { padding: 6px 8px; font-size: .8rem; }
+    select { padding: 6px 8px; font-size: .8rem; max-width: 100%; }
 
     #chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .msg { max-width: 92%; padding: 10px 12px; border-radius: 14px; line-height: 1.5; font-size: .95rem; white-space: pre-wrap; word-wrap: break-word; }
@@ -65,11 +65,12 @@
         Total usado: <b id="tTotal">0</b> <span>(estimado)</span>
       </div>
     </div>
-    <!-- Os nomes dos modelos podem mudar com o tempo no Puter -->
+    <!-- Se um modelo falhar, o código tenta os outros sozinho -->
     <select id="model" aria-label="Escolher modelo de IA">
+      <option value="openai/gpt-6.3-astra" selected>GPT-6.3 Astra</option>
+      <option value="anthropic/claude-opus-5-5">Claude Opus 5.5</option>
+      <option value="anthropic/claude-fable-5-2">Claude Fable 5.2</option>
       <option value="gpt-4o-mini">GPT-4o mini (rápido)</option>
-      <option value="gpt-4o">GPT-4o (mais forte)</option>
-      <option value="claude-sonnet-4">Claude Sonnet 4</option>
     </select>
   </header>
 
@@ -104,11 +105,12 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
     // ===== Contador de tokens (estimativa: ~4 caracteres = 1 token) =====
     const estimate = (t) => Math.ceil(t.length / 4);
     let session = 0;
-    let total = Number(localStorage.getItem('totalTokens') || 0); // guardado no navegador
+    let total = 0;
+    try { total = Number(localStorage.getItem('totalTokens') || 0); } catch (e) {}
 
     function addTokens(n) {
       session += n; total += n;
-      localStorage.setItem('totalTokens', total);
+      try { localStorage.setItem('totalTokens', total); } catch (e) {}
       document.getElementById('tSession').textContent = session.toLocaleString('pt-BR');
       document.getElementById('tTotal').textContent = total.toLocaleString('pt-BR');
     }
@@ -141,14 +143,56 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
       return d;
     }
 
+    // Extrai uma mensagem de erro legível de qualquer formato de erro
+    function errText(err) {
+      if (!err) return 'erro desconhecido';
+      if (typeof err === 'string') return err;
+      return err.error?.message || err.message || err.msg || JSON.stringify(err);
+    }
+
+    // ===== Pergunta à IA; se o modelo falhar, tenta os outros =====
+    async function askAI(botEl) {
+      const todos = [...modelSel.options].map(o => o.value);
+      // começa pelo modelo escolhido e depois tenta os demais
+      const ordem = [modelSel.value, ...todos.filter(m => m !== modelSel.value)];
+      let ultimoErro = '';
+
+      for (const modelo of ordem) {
+        try {
+          let answer = '';
+          const resp = await puter.ai.chat(history, { model: modelo, stream: true });
+          for await (const part of resp) {
+            answer += part?.text || '';
+            render(botEl, answer);
+          }
+          if (answer.trim()) return answer; // deu certo
+          ultimoErro = 'resposta vazia do modelo ' + modelo;
+        } catch (err) {
+          console.error('Falha no modelo', modelo, err);
+          ultimoErro = errText(err);
+        }
+      }
+      throw new Error(ultimoErro);
+    }
+
     // ===== Envio da mensagem =====
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = input.value.trim();
       if (!text) return;
-      input.value = '';
       sendBtn.disabled = true;
 
+      // Login do Puter: precisa ser logo após o clique, senão o navegador bloqueia o pop-up
+      try {
+        if (!puter.auth.isSignedIn()) await puter.auth.signIn();
+      } catch (err) {
+        addMsg('bot', '⚠️ Login não concluído: ' + errText(err) +
+          '\nPermita pop-ups para este site e tente de novo.');
+        sendBtn.disabled = false;
+        return;
+      }
+
+      input.value = '';
       addMsg('user', text);
       history.push({ role: 'user', content: text });
 
@@ -156,18 +200,12 @@ com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
       addTokens(estimate(history.map(m => m.content).join('')));
 
       const botEl = addMsg('bot', '...');
-      let answer = '';
       try {
-        // stream: true => a resposta aparece aos poucos
-        const resp = await puter.ai.chat(history, { model: modelSel.value, stream: true });
-        for await (const part of resp) {
-          answer += part?.text || '';
-          render(botEl, answer);
-        }
+        const answer = await askAI(botEl);
         history.push({ role: 'assistant', content: answer });
         addTokens(estimate(answer)); // tokens de saída
       } catch (err) {
-        render(botEl, '⚠️ Erro ao falar com a IA. Tente outro modelo ou recarregue a página.');
+        render(botEl, '⚠️ Erro: ' + errText(err));
         history.pop(); // remove a pergunta que falhou
       }
       sendBtn.disabled = false;
