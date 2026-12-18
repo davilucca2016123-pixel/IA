@@ -1,264 +1,33 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-br">
 <head>
   <meta charset="UTF-8">
-  <!-- Mobile-first: ajusta a página ao tamanho do celular -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <!-- SEO básico -->
-  <title>DevMestre IA – Programador sênior grátis</title>
-  <meta name="description" content="Chat de IA grátis que age como um programador sênior: tira dúvidas, escreve e revisa código, com contador de tokens.">
-  <meta name="robots" content="index, follow">
-  <meta property="og:title" content="DevMestre IA – Programador sênior grátis">
-  <meta property="og:description" content="Peça código, revisões e explicações para uma IA programadora, de graça.">
-  <meta property="og:type" content="website">
-  <meta name="theme-color" content="#0f172a">
-
-  <style>
-    /* ===== Estilo base (pensado primeiro para celular) ===== */
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; }
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a; color: #e2e8f0;
-      display: flex; flex-direction: column;
-    }
-    header {
-      padding: 10px 12px; background: #1e293b;
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      justify-content: space-between; border-bottom: 1px solid #334155;
-    }
-    h1 { font-size: 1.05rem; }
-    .stats { font-size: .75rem; color: #94a3b8; line-height: 1.4; }
-    select, button, textarea {
-      font: inherit; border-radius: 10px; border: 1px solid #334155;
-      background: #0f172a; color: inherit;
-    }
-    select { padding: 6px 8px; font-size: .8rem; max-width: 100%; }
-
-    #chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 92%; padding: 10px 12px; border-radius: 14px; line-height: 1.5; font-size: .95rem; white-space: pre-wrap; word-wrap: break-word; }
-    .user { align-self: flex-end; background: #2563eb; }
-    .bot  { align-self: flex-start; background: #1e293b; border: 1px solid #334155; }
-
-    /* ===== Código minimizado (details/summary) ===== */
-    details.codigo { margin: 8px 0; border: 1px solid #334155; border-radius: 10px; background: #020617; overflow: hidden; white-space: normal; }
-    details.codigo summary { cursor: pointer; padding: 10px 12px; font-size: .85rem; color: #93c5fd; list-style: none; user-select: none; }
-    details.codigo summary::-webkit-details-marker { display: none; }
-    details.codigo summary::after { content: " ▾"; }
-    details.codigo[open] summary::after { content: " ▴"; }
-    details.codigo pre { padding: 10px; margin: 0; overflow-x: auto; position: relative; white-space: pre; border-top: 1px solid #334155; }
-    code { font-family: ui-monospace, Consolas, monospace; font-size: .82rem; }
-    .copy { position: sticky; float: right; top: 0; padding: 3px 8px; font-size: .7rem; cursor: pointer; }
-
-    form { display: flex; gap: 8px; padding: 10px; background: #1e293b; border-top: 1px solid #334155; }
-    textarea { flex: 1; resize: none; padding: 10px; height: 46px; max-height: 140px; }
-    #send { padding: 0 16px; background: #22c55e; color: #052e16; font-weight: 700; cursor: pointer; border: 0; }
-    #send:disabled { opacity: .5; cursor: wait; }
-
-    /* ===== Telas maiores ===== */
-    @media (min-width: 768px) {
-      #chat, form, header { padding-left: 15%; padding-right: 15%; }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clinica Odora</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
-    <div>
-      <h1>👨‍💻 DevMestre IA</h1>
-      <div class="stats">
-        Tokens nesta sessão: <b id="tSession">0</b> ·
-        Total usado: <b id="tTotal">0</b> <span>(estimado)</span>
-      </div>
-    </div>
-    <!-- Modelos antigos primeiro, novos depois. Se um falhar, o código tenta os outros -->
-    <select id="model" aria-label="Escolher modelo de IA">
-      <option value="gpt-4o-mini" selected>GPT-4o mini (rápido)</option>
-      <option value="gpt-4o">GPT-4o (mais forte)</option>
-      <option value="claude-sonnet-4">Claude Sonnet 4</option>
-      <option value="openai/gpt-6.3-astra">GPT-6.3 Astra (pesado)</option>
-      <option value="anthropic/claude-opus-5-5">Claude Opus 5.5 (pesado)</option>
-      <option value="anthropic/claude-fable-5-2">Claude Fable 5.2 (pesado)</option>
-    </select>
+    <h1>Clinica Odora</h1>
   </header>
-
-  <main id="chat" aria-live="polite">
-    <div class="msg bot">Fala! Sou o DevMestre, programador sênior. Me peça código, correção de bugs ou revisão. O que vamos construir?</div>
+  <main>
+    <form id="agendamento-form">
+      <div class="form-group">
+        <label for="nome">Nome</label>
+        <input type="text" id="nome" name="nome" required>
+      </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required>
+      </div>
+      <div class="form-group">
+        <label for="mensagem">Mensagem</label>
+        <textarea id="mensagem" name="mensagem" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Enviar</button>
+    </form>
+    <div id="qr-code"></div>
   </main>
-
-  <form id="form">
-    <textarea id="input" placeholder="Digite sua pergunta de programação..." rows="1" required></textarea>
-    <button id="send" type="submit">Enviar</button>
-  </form>
-
-  <!-- Puter.js: dá acesso a IA grátis, sem chave de API e sem servidor -->
-  <script src="https://js.puter.com/v2/"></script>
-  <script>
-    // ===== Personalidade da IA (prompt de sistema) =====
-    const SYSTEM = `Você é o DevMestre, um programador sênior com 20 anos de experiência
-(arquitetura, back-end, front-end, mobile, DevOps e segurança).
-Regras: responda em português do Brasil; entregue código completo, limpo e comentado,
-pronto para copiar; explique decisões em poucas linhas; aponte bugs e más práticas
-com a correção; se faltar contexto, faça no máximo uma pergunta objetiva.`;
-
-    const chat = document.getElementById('chat');
-    const form = document.getElementById('form');
-    const input = document.getElementById('input');
-    const sendBtn = document.getElementById('send');
-    const modelSel = document.getElementById('model');
-
-    // Histórico enviado à IA
-    const history = [{ role: 'system', content: SYSTEM }];
-
-    // ===== Contador de tokens (estimativa: ~4 caracteres = 1 token) =====
-    const estimate = (t) => Math.ceil(t.length / 4);
-    let session = 0;
-    let total = 0;
-    try { total = Number(localStorage.getItem('totalTokens') || 0); } catch (e) {}
-
-    function addTokens(n) {
-      session += n; total += n;
-      try { localStorage.setItem('totalTokens', total); } catch (e) {}
-      document.getElementById('tSession').textContent = session.toLocaleString('pt-BR');
-      document.getElementById('tTotal').textContent = total.toLocaleString('pt-BR');
-    }
-    addTokens(0); // mostra o total salvo ao abrir
-
-    // ===== Renderiza texto + blocos de código MINIMIZADOS =====
-    function render(el, text) {
-      // guarda quais blocos você já abriu, para não fechar enquanto a resposta chega
-      const abertos = [...el.querySelectorAll('details.codigo')].map(d => d.open);
-      el.textContent = '';
-      let n = 0; // número do bloco de código
-
-      text.split(/```/).forEach((part, i) => {
-        if (i % 2 === 0) { // texto normal
-          el.appendChild(document.createTextNode(part));
-        } else {           // bloco de código
-          const nl = part.indexOf('\n');
-          const lang = (nl > -1 ? part.slice(0, nl) : part).trim() || 'código';
-          const conteudo = nl > -1 ? part.slice(nl + 1) : '';
-          const linhas = conteudo ? conteudo.replace(/\n$/, '').split('\n').length : 0;
-
-          const det = document.createElement('details');
-          det.className = 'codigo';
-          det.open = abertos[n] || false; // começa recolhido
-
-          const sum = document.createElement('summary');
-          sum.textContent = '💻 Código (' + lang + ') · ' + linhas + ' linhas — toque para abrir';
-
-          const pre = document.createElement('pre');
-          const code = document.createElement('code');
-          code.textContent = conteudo;
-
-          const btn = document.createElement('button');
-          btn.type = 'button'; btn.className = 'copy'; btn.textContent = 'Copiar';
-          btn.onclick = () => {
-            navigator.clipboard.writeText(code.textContent);
-            btn.textContent = 'Copiado!';
-            setTimeout(() => btn.textContent = 'Copiar', 1500);
-          };
-
-          pre.append(btn, code);
-          det.append(sum, pre);
-          el.appendChild(det);
-          n++;
-        }
-      });
-      chat.scrollTop = chat.scrollHeight;
-    }
-
-    function addMsg(cls, text) {
-      const d = document.createElement('div');
-      d.className = 'msg ' + cls;
-      render(d, text);
-      chat.appendChild(d);
-      return d;
-    }
-
-    // Extrai uma mensagem de erro legível de qualquer formato de erro
-    function errText(err) {
-      if (!err) return 'erro desconhecido';
-      if (typeof err === 'string') return err;
-      return err.error?.message || err.message || err.msg || JSON.stringify(err);
-    }
-
-    // Detecta erro de saldo/cota esgotada do Puter
-    const ehSaldo = (msg) => /balance|funding|insufficient|saldo|upgrade|low_balance/i.test(msg);
-
-    // ===== Pergunta à IA; se o modelo falhar, tenta os outros (na ordem do seletor) =====
-    async function askAI(botEl) {
-      const todos = [...modelSel.options].map(o => o.value);
-      // começa pelo modelo escolhido e depois tenta os demais
-      const ordem = [modelSel.value, ...todos.filter(m => m !== modelSel.value)];
-      let ultimoErro = '';
-      let faltouSaldo = false;
-
-      for (const modelo of ordem) {
-        try {
-          let answer = '';
-          const resp = await puter.ai.chat(history, { model: modelo, stream: true });
-          for await (const part of resp) {
-            answer += part?.text || '';
-            render(botEl, answer);
-          }
-          if (answer.trim()) return answer; // deu certo
-          ultimoErro = 'resposta vazia do modelo ' + modelo;
-        } catch (err) {
-          console.error('Falha no modelo', modelo, err);
-          ultimoErro = errText(err);
-          if (ehSaldo(ultimoErro)) faltouSaldo = true;
-        }
-      }
-
-      if (faltouSaldo) {
-        throw new Error('A cota grátis da sua conta Puter acabou. Aguarde a renovação ' +
-          'ou adicione saldo em puter.com para continuar.');
-      }
-      throw new Error(ultimoErro);
-    }
-
-    // ===== Envio da mensagem =====
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      sendBtn.disabled = true;
-
-      // Login do Puter: precisa ser logo após o clique, senão o navegador bloqueia o pop-up
-      try {
-        if (!puter.auth.isSignedIn()) await puter.auth.signIn();
-      } catch (err) {
-        addMsg('bot', '⚠️ Login não concluído: ' + errText(err) +
-          '\nPermita pop-ups para este site e tente de novo.');
-        sendBtn.disabled = false;
-        return;
-      }
-
-      input.value = '';
-      addMsg('user', text);
-      history.push({ role: 'user', content: text });
-
-      // tokens de entrada = tudo que é enviado (contexto completo)
-      addTokens(estimate(history.map(m => m.content).join('')));
-
-      const botEl = addMsg('bot', '...');
-      try {
-        const answer = await askAI(botEl);
-        history.push({ role: 'assistant', content: answer });
-        addTokens(estimate(answer)); // tokens de saída
-      } catch (err) {
-        render(botEl, '⚠️ ' + errText(err));
-        history.pop(); // remove a pergunta que falhou
-      }
-      sendBtn.disabled = false;
-      input.focus();
-    });
-
-    // Enter envia; Shift+Enter quebra linha
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
-    });
-  </script>
+  <script src="script.js"></script>
 </body>
 </html>
